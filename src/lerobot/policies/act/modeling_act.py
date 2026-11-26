@@ -131,7 +131,7 @@ class ACTPolicy(PreTrainedPolicy):
         if getattr(self.config, "use_subtask_input", True):
             print(f"[subtask] {self._tstamp()} start: subtask 0")
         self._g_cand, self._g_count, self._g_stable = 0, 0, 0
-        self._tb_first_open_done = False
+        self._tb_first_open_done = (getattr(self.config, "switch_rule", "") == "taskbox2")
         if self.config.temporal_ensemble_coeff is not None:
             self.temporal_ensembler.reset()
         else:
@@ -158,7 +158,7 @@ class ACTPolicy(PreTrainedPolicy):
             g_norm = batch[OBS_STATE][0, -1].item()
             m, sd = self._gripper_stats()
             g = g_norm * sd + m  # unnormalize to raw gripper angle
-            if getattr(self.config, "switch_rule", "dice") == "taskbox":
+            if getattr(self.config, "switch_rule", "dice") in ("taskbox", "taskbox2"):
                 s = 0 if g < 5.0 else 2  # taskbox: closed / open only
             else:
                 s = 0 if g < 5.0 else (1 if g < 11.0 else 2)
@@ -174,9 +174,9 @@ class ACTPolicy(PreTrainedPolicy):
                 n = self.config.num_subtasks
                 cs = self.model.current_subtask
                 rule = getattr(self.config, "switch_rule", "dice")
-                if rule == "taskbox":
+                if rule in ("taskbox", "taskbox2"):
                     if not hasattr(self, "_tb_first_open_done"):
-                        self._tb_first_open_done = False
+                        self._tb_first_open_done = (getattr(self.config, "switch_rule", "") == "taskbox2")
                     if not self._tb_first_open_done and prev == 0 and cur == 2:
                         self._tb_first_open_done = True
                     elif self._tb_first_open_done and cs < n - 1:
